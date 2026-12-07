@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ContactForge — HR & Leadership Contacts</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/contactforge_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=20261207-intel3" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand">
+        <img class="brand-mark" src="/static/contactforge_logo.png" alt="" aria-hidden="true" />
+        <span class="brand-name">
+            <span class="brand-contact">Contact</span><span class="brand-forge">Forge</span>
+        </span>
+      </div>
+      <p class="brand-tag">HR · Talent Acquisition · Leadership — via Hunter.io</p>
+    </div>
+    <button type="button" id="logout-btn" class="btn-secondary btn-logout">Sign out</button>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <h1>Find HR & leadership contacts</h1>
+      <p class="lede">
+        Targets HR managers, talent acquisition, recruiters, founders, CEO/CTO, and senior people-team roles.
+        Hunter.io keys rotate automatically when a daily limit is reached — no interruption to your search.
+      </p>
+
+      <div class="mode-tabs" role="tablist" aria-label="Search mode">
+        <button type="button" class="mode-tab active" data-mode="single" role="tab" aria-selected="true">
+          Single Company
+        </button>
+        <button type="button" class="mode-tab" data-mode="bulk" role="tab" aria-selected="false">
+          Upload Excel
+        </button>
+        <button type="button" class="mode-tab" data-mode="jobs" role="tab" aria-selected="false">
+          Job Intelligence <span id="tab-jobs-count" class="tab-count-pill" hidden>0</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="placements" role="tab" aria-selected="false">
+          Placement Companies <span id="tab-placements-count" class="tab-count-pill" hidden>0</span>
+        </button>
+      </div>
+
+      <form id="search-form" class="search-form" autocomplete="off" method="post" action="#">
+        <label class="sr-only" for="company">Company name</label>
+        <div class="search-row">
+          <input
+            id="company"
+            name="company"
+            type="text"
+            placeholder="e.g. Google, Infosys, Stripe…"
+            required
+            maxlength="200"
+          />
+          <button type="submit" id="search-btn">
+            <span class="btn-label">Search HR contacts</span>
+            <span class="btn-spinner" hidden></span>
+          </button>
+        </div>
+        <div class="search-meta">
+          <label class="max-label">
+            Max results
+            <input id="max-results" type="number" min="1" max="200" value="50" />
+          </label>
+          <span class="hint">HR/TA first · falls back to other company employees if HR emails are scarce</span>
+        </div>
+      </form>
+
+      <div id="bulk-upload-panel" class="bulk-upload-panel" hidden>
+        <div id="excel-dropzone" class="excel-dropzone" tabindex="0" role="button" aria-label="Upload Excel or CSV file">
+          <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv" hidden />
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <path d="M12 18v-6"/>
+              <path d="m9 15 3-3 3 3"/>
+            </svg>
+          </div>
+          <div class="dropzone-text">
+            <strong>Drop your Excel or CSV file here</strong>, or <span class="dropzone-browse">browse</span>
+          </div>
+          <p class="dropzone-sub">Supports <code>.xlsx</code>, <code>.xls</code>, and <code>.csv</code> with a column of company names. Contacts are fetched automatically on upload.</p>
+          <button type="button" id="download-sample-btn" class="btn-link-sample">Download sample Excel</button>
+        </div>
+
+        <div id="bulk-config-card" class="bulk-config-card" hidden>
+          <div class="bulk-file-bar">
+            <div class="bulk-file-meta">
+              <span id="bulk-filename" class="bulk-filename"></span>
+              <span id="bulk-row-count" class="bulk-row-count"></span>
+            </div>
+            <button type="button" id="bulk-change-file" class="btn-secondary btn-sm">Change file</button>
+          </div>
+
+          <div class="bulk-mapping-grid">
+            <label class="bulk-field">
+              <span>Company name column</span>
+              <select id="excel-company-col"></select>
+            </label>
+            <label class="bulk-field">
+              <span>Domain column (optional)</span>
+              <select id="excel-domain-col"></select>
+            </label>
+            <label class="bulk-field bulk-field-max">
+              <span>Max / company</span>
+              <input id="bulk-max-results" type="number" min="1" max="200" value="50" />
+            </label>
+          </div>
+
+          <div class="bulk-actions-row">
+            <button type="button" id="bulk-start-btn" class="btn-bulk-start">
+              <span class="btn-label">Fetch All Contacts</span>
+              <span class="btn-spinner" hidden></span>
+            </button>
+            <button type="button" id="bulk-stop-btn" class="btn-secondary btn-danger-soft" hidden>Stop</button>
+          </div>
+
+          <div id="bulk-progress-wrap" class="bulk-progress-wrap" hidden>
+            <div class="bulk-progress-head">
+              <span id="bulk-progress-text">Preparing…</span>
+              <span id="bulk-progress-pct">0%</span>
+            </div>
+            <div class="bulk-progress-track">
+              <div id="bulk-progress-bar" class="bulk-progress-bar" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="company-candidates" class="company-candidates" hidden>
+      <div class="candidates-header">
+        <h3>Matching companies for &ldquo;<span id="candidates-query"></span>&rdquo;</h3>
+        <p class="candidates-sub">Select the exact company below to search HR & leadership contacts via Hunter.io:</p>
+      </div>
+      <div id="candidates-grid" class="candidates-grid"></div>
+    </section>
+
+    <section id="status" class="status" hidden></section>
+
+    <section id="summary" class="summary" hidden>
+      <div class="summary-main">
+        <h2 id="summary-company"></h2>
+        <p id="summary-message"></p>
+      </div>
+      <div class="summary-stats">
+        <div class="stat">
+          <span class="stat-value" id="stat-count">0</span>
+          <span class="stat-label">Contacts</span>
+        </div>
+        <div class="stat domain-stat">
+          <span class="stat-value" id="stat-domain">—</span>
+          <span class="stat-label">Domain</span>
+        </div>
+      </div>
+      <div class="summary-actions">
+        <a id="website-link" href="#" target="_blank" rel="noopener" hidden>Open website</a>
+        <button type="button" id="export-excel" class="btn-download" hidden>Download Excel</button>
+      </div>
+    </section>
+
+    <section id="bulk-breakdown" class="bulk-breakdown" hidden>
+      <div class="bulk-breakdown-head">
+        <h3>Company Breakdown</h3>
+        <span id="bulk-breakdown-summary" class="bulk-breakdown-summary"></span>
+      </div>
+      <div id="bulk-breakdown-list" class="bulk-breakdown-list"></div>
+    </section>
+
+    <section id="results" class="results" hidden>
+      <div class="results-head">
+        <h3>HR & leadership contacts</h3>
+        <div class="results-actions">
+          <input id="filter" type="search" placeholder="Filter by name, email, title…" />
+          <button type="button" id="export-excel-results" class="btn-download" hidden>Download Excel</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Company</th>
+              <th>Email</th>
+              <th>Designation</th>
+              <th>Confidence</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+      <p id="empty-filter" class="empty" hidden>No rows match your filter.</p>
+    </section>
+
+    <!-- Job Posting Intelligence Module -->
+    <section id="jobs-intel-panel" class="intel-panel" hidden>
+      <div class="intel-kpis">
+        <div class="intel-kpi-card">
+          <span class="intel-kpi-value" id="kpi-jobs-total">0</span>
+          <span class="intel-kpi-label">Jobs Discovered</span>
+        </div>
+        <div class="intel-kpi-card">
+          <span class="intel-kpi-value" id="kpi-jobs-emails">0</span>
+          <span class="intel-kpi-label">With Poster / HR Email</span>
+        </div>
+        <div class="intel-kpi-card">
+          <span class="intel-kpi-value" id="kpi-placements-count">0</span>
+          <span class="intel-kpi-label">Placement Companies</span>
+        </div>
+      </div>
+
+      <div class="intel-controls-card">
+        <div class="intel-controls-grid">
+          <label class="bulk-field">
+            <span>Target role (Fresher &amp; Internships)</span>
+            <select id="intel-job-role">
+              <option value="">All Fresher &amp; Internship Roles</option>
+              <option value="Software Engineer">Software Engineer / Developer</option>
+              <option value="Full Stack Developer">Full Stack Developer</option>
+              <option value="Frontend Developer">Frontend Developer</option>
+              <option value="Backend Developer">Backend Developer</option>
+              <option value="AI Engineer">AI / Machine Learning Engineer</option>
+              <option value="Data Scientist">Data Scientist / Data Analyst</option>
+              <option value="Cloud Engineer">Cloud / DevOps Engineer</option>
+              <option value="Cybersecurity Engineer">Cybersecurity Engineer</option>
+              <option value="Graduate Engineer Trainee">Graduate Engineer Trainee / Associate SE</option>
+              <option value="Software Engineering Intern">Software Engineering Intern</option>
+            </select>
+          </label>
+          <label class="bulk-field">
+            <span>Location (India)</span>
+            <input id="intel-job-location" type="text" value="India" placeholder="India, Bengaluru, Hyderabad…" />
+          </label>
+          <label class="bulk-field bulk-field-max">
+            <span>Batch size</span>
+            <input id="intel-job-limit" type="number" min="1" max="100" value="25" />
+          </label>
+        </div>
+
+        <div class="intel-actions-bar">
+          <button type="button" id="intel-scan-jobs-btn" class="btn-bulk-start">
+            <span class="btn-label">Discover Fresher Jobs &amp; Internships</span>
+            <span class="btn-spinner" hidden></span>
+          </button>
+          <a href="/api/intelligence/jobs/export" id="intel-export-jobs-btn" class="btn-download">Download Jobs Excel</a>
+        </div>
+      </div>
+
+      <div class="results-head" style="margin-top: 18px;">
+        <h3>Fresher Jobs &amp; Internships (India)</h3>
+        <div class="results-actions">
+          <select id="intel-filter-job-type" class="intel-type-select" aria-label="Filter by opportunity type">
+            <option value="all">All Fresher &amp; Internships</option>
+            <option value="internship">Internships Only</option>
+            <option value="fresher">Fresher Full-Time Only</option>
+          </select>
+          <label class="intel-checkbox">
+            <input type="checkbox" id="intel-filter-today" />
+            <span>Posted today</span>
+          </label>
+          <label class="intel-checkbox">
+            <input type="checkbox" id="intel-filter-has-email" />
+            <span>Only with email</span>
+          </label>
+          <input id="intel-jobs-search" type="search" placeholder="Filter by company, role, skill, email…" />
+        </div>
+      </div>
+
+      <div id="intel-jobs-list" class="intel-jobs-list"></div>
+      <p id="intel-jobs-empty" class="empty" hidden>No job postings discovered yet. Click "Discover Jobs &amp; HR Emails" to scan public sources.</p>
+    </section>
+
+    <!-- Student Placement Company Intelligence Module -->
+    <section id="placements-intel-panel" class="intel-panel" hidden>
+      <div class="intel-controls-card">
+        <div class="intel-controls-grid placements-grid">
+          <label class="bulk-field">
+            <span>Optional focus (branch, role, or city)</span>
+            <input id="intel-placement-query" type="text" placeholder="e.g. Software Engineer, Bengaluru, 2026 batch…" />
+          </label>
+          <label class="bulk-field bulk-field-max">
+            <span>Batch size</span>
+            <input id="intel-placement-limit" type="number" min="5" max="100" value="20" />
+          </label>
+        </div>
+
+        <div class="intel-actions-bar">
+          <button type="button" id="intel-scan-placements-btn" class="btn-bulk-start">
+            <span class="btn-label">Discover Placement Companies</span>
+            <span class="btn-spinner" hidden></span>
+          </button>
+          <a href="/api/intelligence/placements/export" id="intel-export-placements-btn" class="btn-download">Download Companies Excel</a>
+        </div>
+      </div>
+
+      <div class="results-head" style="margin-top: 18px;">
+        <h3>Placement Announcement Companies (<span id="placements-total-badge">0</span>)</h3>
+        <div class="results-actions">
+          <input id="intel-placements-search" type="search" placeholder="Search company name or platform…" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Company Name</th>
+              <th>Mentions</th>
+              <th>Source Platform</th>
+              <th>Verification Post</th>
+              <th>First Discovered</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="intel-placements-body"></tbody>
+        </table>
+      </div>
+      <p id="intel-placements-empty" class="empty" hidden>No placement companies discovered yet. Click "Discover Placement Companies" to scan public announcements.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Use contact data responsibly and in line with applicable privacy laws and Hunter.io terms.</p>
+  </footer>
+
+  <aside class="api-dock" id="api-dock" aria-label="Hunter API key manager">
+    <!-- Upward Floating Key Selector Popup -->
+    <div id="key-picker-popup" class="key-picker-popup" hidden>
+      <div class="key-picker-popup-header">
+        <div class="key-picker-popup-title">
+          <svg class="icon-key" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-1.5 1.5L14 9l-1.5-1.5L10 10l-1.5-1.5L6 11l-4 4 3 3 4-4 2.5 2.5L14 14l2.5 2.5L19 14l2-2v-4z"/><circle cx="7.5" cy="15.5" r=".5" fill="currentColor"/></svg>
+          <span>Select Active Hunter Key</span>
+        </div>
+        <button type="button" id="key-picker-close" class="btn-icon-close" aria-label="Close key picker">✕</button>
+      </div>
+
+      <div class="key-picker-search-wrap">
+        <input id="key-picker-search" type="search" placeholder="Search by name, key mask, or status…" autocomplete="off" />
+      </div>
+
+      <div class="key-picker-filters">
+        <button type="button" class="key-filter-tab active" data-filter="all">All (<span id="count-all">0</span>)</button>
+        <button type="button" class="key-filter-tab" data-filter="usable">Ready (<span id="count-usable">0</span>)</button>
+        <button type="button" class="key-filter-tab" data-filter="exhausted">Exhausted (<span id="count-exhausted">0</span>)</button>
+      </div>
+
+      <div id="key-picker-list" class="key-picker-list" role="listbox" aria-label="Hunter API keys"></div>
+
+      <div class="key-picker-popup-footer">
+        <span class="auto-rotate-note">Auto-rotates to next key when daily limit is reached</span>
+        <button type="button" id="btn-open-manage-panel" class="btn-link-manage">Manage all keys →</button>
+      </div>
+    </div>
+
+    <!-- Main Bottom Dock Bar -->
+    <div class="api-dock-bar">
+      <div class="api-dock-left">
+        <span class="api-dock-title">Hunter API</span>
+        <div class="key-selector-wrap">
+          <button type="button" id="key-dropdown-trigger" class="key-selector-btn" aria-haspopup="dialog" aria-expanded="false">
+            <span class="key-active-badge-dot" id="active-key-dot"></span>
+            <span id="key-picker-current" class="key-current-label">Loading keys…</span>
+            <svg class="key-picker-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <span id="dock-key-count" class="dock-key-count">0 keys</span>
+      </div>
+
+      <div class="api-dock-center">
+        <div class="live-credits live-credits--loading" id="live-credits" aria-live="polite">
+          <span class="live-credits-dot" aria-hidden="true"></span>
+          <span id="live-credits-text">Checking live credits…</span>
+        </div>
+        <p id="dock-rotation-note" class="dock-rotation-note" hidden></p>
+      </div>
+
+      <div class="api-dock-right">
+        <button type="button" id="check-keys-btn" class="btn-secondary btn-dock">Refresh</button>
+        <button type="button" id="dock-toggle-btn" class="btn-secondary btn-dock" aria-expanded="false" aria-controls="api-dock-panel">
+          Manage keys
+        </button>
+      </div>
+    </div>
+
+    <!-- Expanded Manage Keys Panel -->
+    <div class="api-dock-panel" id="api-dock-panel" hidden>
+      <div class="manage-panel-header">
+        <div class="manage-panel-title">
+          <h3>Manage Hunter.io API Keys</h3>
+          <p class="manage-panel-sub">Keys are saved to your account and sync seamlessly across all devices and server reloads.</p>
+        </div>
+        <div class="manage-panel-actions">
+          <button type="button" id="clean-exhausted-btn" class="btn-secondary btn-danger-soft">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            Clean Exhausted Keys
+          </button>
+        </div>
+      </div>
+
+      <div class="api-dock-panel-grid">
+        <div class="panel-section">
+          <h4>Add Single Key</h4>
+          <form id="add-key-form" class="add-key-form" autocomplete="off">
+            <input
+              id="new-key-input"
+              type="password"
+              placeholder="Paste Hunter API key…"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <input id="new-key-label" type="text" placeholder="Label (optional)" maxlength="40" />
+            <button type="submit" class="btn-secondary">Add key</button>
+          </form>
+
+          <h4 style="margin-top: 18px;">Bulk Import</h4>
+          <form id="bulk-key-form" class="bulk-key-form" autocomplete="off">
+            <textarea
+              id="bulk-keys-input"
+              rows="3"
+              placeholder="Paste multiple Hunter API keys here (one key per line or comma-separated)…"
+              spellcheck="false"
+            ></textarea>
+            <button type="submit" class="btn-secondary">Import all keys</button>
+          </form>
+        </div>
+
+        <div class="panel-section">
+          <div class="keys-table-header">
+            <h4>All Keys (<span id="table-keys-count">0</span>)</h4>
+            <input id="table-keys-filter" type="search" placeholder="Filter keys…" class="table-search-input" />
+          </div>
+          <div id="keys-manage-list" class="keys-manage-list"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="/static/default-keys.js"></script>
+  <script src="/static/default-keys.local.js" onerror="void 0"></script>
+  <script src="/static/keys.js?v=20261010-v2"></script>
+  <script src="/static/app.js?v=20261207-intel5"></script>
+</body>
+</html>

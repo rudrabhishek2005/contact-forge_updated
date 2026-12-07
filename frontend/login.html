@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — ContactForge</title>
+  <link rel="icon" type="image/svg+xml" href="/static/contactforge-mark.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="login-page">
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <main class="login-shell">
+    <section class="login-card">
+      <div class="login-brand">
+        <img class="brand-mark" src="/static/contactforge-mark.svg" alt="" aria-hidden="true" />
+        <h1>ContactForge</h1>
+      </div>
+      <p class="login-lede">Sign in to access HR contact search.</p>
+
+      <form id="login-form" class="login-form" autocomplete="on">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          required
+          placeholder="you@company.com"
+        />
+
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="Your password"
+        />
+
+        <p id="login-error" class="login-error" hidden></p>
+
+        <button type="submit" id="login-btn">
+          <span class="btn-label">Sign in</span>
+          <span class="btn-spinner" hidden></span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/static/login.js"></script>
+</body>
+</html>
