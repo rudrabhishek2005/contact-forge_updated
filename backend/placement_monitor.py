@@ -63,6 +63,7 @@ def extract_company_from_announcement(text: str) -> str | None:
         if not m:
             continue
         candidate = m.group(1).strip(" .,-|!?:;\"'()[]{}")
+        candidate = re.split(r"\s+[-–|]\s+", candidate)[0].strip()
         # Trim trailing generic role/location words if captured
         candidate = re.sub(
             r"\s+(?:India|Pvt|Ltd|Private|Limited|Team|Family|Office|Campus|Drive|Role|Position)$",
@@ -71,6 +72,8 @@ def extract_company_from_announcement(text: str) -> str | None:
             flags=re.I,
         ).strip()
         if not candidate or len(candidate) < 2 or len(candidate) > 45:
+            continue
+        if re.match(r"^(?:Rs\.?|INR|\$|₹|\d)", candidate, re.I) or re.search(r"\b(?:lakh|lakhs|crore|lpa|package|salary)\b", candidate, re.I):
             continue
         words = candidate.split()
         if len(words) > 5:
@@ -139,7 +142,32 @@ def _google_or_serper_search_sync(queries: list[tuple[str, int, str | None]]) ->
     return hits
 
 
-def _ddgs_placement_search_sync(queries: list[tuple[str, int, str | None]]) -> list[dict]:
+def _google_news_rss_fallback(extra: str = "") -> list[dict]:
+    """Zero-key 7-day Google News RSS fallback for India placement announcements."""
+    hits: list[dict] = []
+    q = f'("placed at" OR "campus placement") India {extra}'.strip()
+    try:
+        from xml.etree import ElementTree as ET
+        resp = httpx.get(
+            "https://news.google.com/rss/search",
+            params={"q": f"{q} when:7d", "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
+            timeout=10.0,
+            follow_redirects=True,
+        )
+        if resp.status_code == 200:
+            root = ET.fromstring(resp.text)
+            for item in root.findall(".//item")[:20]:
+                title = (item.findtext("title") or "").strip()
+                link = (item.findtext("link") or "").strip()
+                desc = (item.findtext("description") or "").strip()
+                if title and link:
+                    hits.append({"title": title, "body": desc, "href": link})
+    except Exception:
+        pass
+    return hits
+
+
+def _ddgs_placement_search_sync(queries: list[tuple[str, int, str | None]], extra: str = "") -> list[dict]:
     hits = _google_or_serper_search_sync(queries)
     if hits:
         return hits
@@ -157,6 +185,8 @@ def _ddgs_placement_search_sync(queries: list[tuple[str, int, str | None]]) -> l
                 continue
     except Exception:
         pass
+    if not hits:
+        hits = _google_news_rss_fallback(extra)
     return hits
 
 
@@ -174,7 +204,7 @@ async def run_placement_discovery(
     ]
 
     loop = asyncio.get_event_loop()
-    hits = await loop.run_in_executor(_executor, _ddgs_placement_search_sync, queries)
+    hits = await loop.run_in_executor(_executor, _ddgs_placement_search_sync, queries, extra)
 
     seen_urls: set[str] = set()
     extracted_count = 0

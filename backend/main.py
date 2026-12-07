@@ -125,7 +125,12 @@ async def auth_me(request: Request):
 async def health():
     from .key_store import _use_postgres, DATABASE_URL
     db_status = "postgres" if _use_postgres() else ("no_url" if not DATABASE_URL else "psycopg2_missing")
-    return {"status": "ok", "db": db_status, **enrichment_status()}
+    return {
+        "status": "ok",
+        "db": db_status,
+        "serper_configured": bool(os.getenv("SERPER_API_KEY", "").strip()),
+        **enrichment_status(),
+    }
 
 
 @app.get("/api/hunter/keys")
