@@ -260,13 +260,13 @@ def _parse_title_and_company(raw_title: str, url: str, body: str) -> tuple[str, 
 # Open-job filtering imported from intelligence_store.is_job_open
 
 
-def _serper_job_search_sync(queries: list[tuple[str, int, str | None]]) -> list[dict]:
+def _serper_job_search_sync(queries: list[tuple[str, int, str | None, str]]) -> list[dict]:
     serper_key = os.getenv("SERPER_API_KEY", "").strip()
     if not serper_key:
         return []
     hits: list[dict] = []
     with httpx.Client(timeout=10.0) as client:
-        for q, limit, timelimit in queries:
+        for q, limit, timelimit, plat_hint in queries:
             try:
                 payload: dict[str, Any] = {"q": q, "num": min(limit, 10), "gl": "in"}
                 if timelimit == "d":
@@ -285,26 +285,28 @@ def _serper_job_search_sync(queries: list[tuple[str, int, str | None]]) -> list[
                             "body": item.get("snippet", ""),
                             "href": item.get("link", ""),
                             "_timelimit": timelimit or "",
+                            "_platform_hint": plat_hint,
                         })
             except Exception:
                 continue
     return hits
 
 
-def _ddgs_job_search_sync(queries: list[tuple[str, int, str | None]]) -> list[dict]:
+def _ddgs_job_search_sync(queries: list[tuple[str, int, str | None, str]]) -> list[dict]:
     hits = _serper_job_search_sync(queries)
     if hits:
         return hits
     try:
         from ddgs import DDGS
         ddgs = DDGS()
-        for q, limit, timelimit in queries:
+        for q, limit, timelimit, plat_hint in queries:
             try:
                 kwargs: dict[str, Any] = {"max_results": limit}
                 if timelimit:
                     kwargs["timelimit"] = timelimit
                 for r in ddgs.text(q, **kwargs):
                     r["_timelimit"] = timelimit or ""
+                    r["_platform_hint"] = plat_hint
                     hits.append(r)
             except Exception:
                 continue
@@ -762,17 +764,18 @@ async def run_job_discovery(
 
     if role.strip():
         queries = [
-            (f'site:linkedin.com/jobs/view ({role_query}) {fresher_clause} "{loc_query}"', 10, "d"),
-            (f'site:cutshort.io/job ({role_query}) "{loc_query}"', 6, None),
-            (f'site:freshersworld.com/jobs ({role_query}) "{loc_query}"', 6, None),
-            (f'(site:boards.greenhouse.io OR site:jobs.lever.co OR inurl:careers) ({role_query}) {fresher_clause} "{loc_query}"', 8, "w"),
+            (f'site:linkedin.com/jobs/view ({role_query}) {fresher_clause} "{loc_query}"', 10, "d", "LinkedIn"),
+            (f'site:naukri.com/job-listings ({role_query}) {fresher_clause} "{loc_query}"', 10, "w", "Naukri"),
+            (f'site:cutshort.io/job ({role_query}) "{loc_query}"', 6, "w", "Cutshort"),
+            (f'site:freshersworld.com/jobs ({role_query}) "{loc_query}"', 6, "w", "Freshersworld"),
         ]
     else:
         queries = [
-            (f'site:linkedin.com/jobs/view ("Software Engineer" OR "Full Stack" OR "AI Engineer" OR "Intern") {fresher_clause} "{loc_query}"', 12, "d"),
-            (f'site:cutshort.io/job ("Software" OR "Developer" OR "AI" OR "Intern") "{loc_query}"', 8, None),
-            (f'site:freshersworld.com/jobs ("Software" OR "Developer" OR "Graduate Engineer" OR "Trainee") "{loc_query}"', 8, None),
-            (f'site:linkedin.com/jobs/view ("Data Scientist" OR "Cloud" OR "DevOps" OR "Cybersecurity" OR "Graduate Engineer Trainee") {fresher_clause} "{loc_query}"', 8, "d"),
+            (f'site:naukri.com/job-listings ("fresher" OR "0-1" OR "0-2" OR "intern" OR "internship") ("Software" OR "Developer" OR "Engineer" OR "AI" OR "Data") "{loc_query}"', 10, "w", "Naukri"),
+            (f'site:linkedin.com/jobs/view ("Software Engineer" OR "Full Stack" OR "AI Engineer" OR "Intern") {fresher_clause} "{loc_query}"', 10, "d", "LinkedIn"),
+            (f'site:linkedin.com/jobs/view ("Data Scientist" OR "Cloud" OR "DevOps" OR "Cybersecurity" OR "Graduate Engineer Trainee") {fresher_clause} "{loc_query}"', 10, "d", "LinkedIn"),
+            (f'site:cutshort.io/job ("Software" OR "Developer" OR "AI" OR "Intern") "{loc_query}"', 8, "w", "Cutshort"),
+            (f'site:freshersworld.com/jobs ("Software" OR "Developer" OR "Graduate Engineer" OR "Trainee") "{loc_query}"', 8, "w", "Freshersworld"),
         ]
 
     loop = asyncio.get_event_loop()
@@ -807,6 +810,8 @@ async def run_job_discovery(
             snippet = (hit.get("body") or hit.get("snippet") or "").strip()
             job_title, company_name = _parse_title_and_company(raw_title, url, snippet)
             platform = _detect_platform(url)
+            if platform == "Career Page / Web" and hit.get("_platform_hint"):
+                platform = str(hit["_platform_hint"])
             exp = _extract_experience(f"{raw_title} {snippet}")
             emp_type = _extract_employment_type(snippet, job_title)
 
