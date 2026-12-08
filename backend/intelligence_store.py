@@ -35,6 +35,23 @@ SENIOR_TITLE_RE = re.compile(
 EXP_RANGE_RE = re.compile(r"(\d+)\s*(?:[-–to]+\s*(\d+))?\s*\+?\s*(?:years?|yrs?)", re.I)
 
 
+CLOSED_JOB_RE = re.compile(
+    r"\b(no longer accepting applications|applications?\s+(?:are|is)\s+closed|position\s+(?:has\s+been\s+|is\s+)filled|job\s+is\s+closed|posting\s+expired|recruitment\s+closed)\b",
+    re.I,
+)
+
+
+def is_job_open(title: str, description: str = "", deadline: str = "") -> bool:
+    blob = f"{title} {description}"
+    if CLOSED_JOB_RE.search(blob):
+        return False
+    if deadline and re.match(r"^\d{4}-\d{2}-\d{2}$", deadline):
+        today_str = datetime.now(timezone.utc).date().isoformat()
+        if deadline < today_str:
+            return False
+    return True
+
+
 def is_fresher_or_internship_job(
     title: str,
     description: str = "",
@@ -494,6 +511,12 @@ def list_job_postings(
             r.get("job_description", ""),
             r.get("experience", ""),
             r.get("employment_type", ""),
+        ):
+            continue
+        if not is_job_open(
+            r.get("job_title", ""),
+            r.get("job_description", ""),
+            r.get("application_deadline", ""),
         ):
             continue
         is_intern = "intern" in (r.get("employment_type") or "").lower() or "intern" in (r.get("job_title") or "").lower()

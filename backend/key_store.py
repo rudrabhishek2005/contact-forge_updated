@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data" / "hunter_keys"
 
-MAX_KEYS = 100
+MAX_KEYS = 300
 
 DEFAULT_KEYS_FILE = ROOT / "backend" / "default_keys.json"
 FRONTEND_DEFAULT_KEYS = ROOT / "frontend" / "default-keys.js"

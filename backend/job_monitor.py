@@ -18,6 +18,7 @@ from .intelligence_store import (
     _now_iso,
     get_job_posting,
     is_fresher_or_internship_job,
+    is_job_open as _is_job_open,
     record_monitor_run,
     update_job_emails,
     upsert_job_posting,
@@ -256,21 +257,7 @@ def _parse_title_and_company(raw_title: str, url: str, body: str) -> tuple[str, 
     return title, "Unknown Company"
 
 
-CLOSED_JOB_RE = re.compile(
-    r"\b(no longer accepting applications|applications?\s+(?:are|is)\s+closed|position\s+(?:has\s+been\s+|is\s+)filled|job\s+is\s+closed|posting\s+expired|recruitment\s+closed)\b",
-    re.I,
-)
-
-
-def _is_job_open(title: str, description: str = "", deadline: str = "") -> bool:
-    blob = f"{title} {description}"
-    if CLOSED_JOB_RE.search(blob):
-        return False
-    if deadline and re.match(r"^\d{4}-\d{2}-\d{2}$", deadline):
-        today_str = datetime.now(timezone.utc).date().isoformat()
-        if deadline < today_str:
-            return False
-    return True
+# Open-job filtering imported from intelligence_store.is_job_open
 
 
 def _serper_job_search_sync(queries: list[tuple[str, int, str | None]]) -> list[dict]:
